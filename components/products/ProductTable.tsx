@@ -12,11 +12,18 @@ import {
 import { useEffect, useState } from "react";
 
 import type { Product } from "./Products";
+
 import {
   deleteProduct,
   getProduct,
   updateProduct,
+  getCategories,
+  getSuppliers,
+  getWarehouses,
   type ApiProduct,
+  type ApiCategory,
+  type ApiSupplier,
+  type ApiWarehouse,
 } from "@/lib/productsApi";
 
 type Props = {
@@ -50,16 +57,14 @@ export default function ProductTable({ products }: Props) {
 
   const [editForm, setEditForm] = useState<EditForm | null>(null);
 
-  /*
-   * Keep table synchronized with Products.tsx
-   */
+  const [categories, setCategories] = useState<ApiCategory[]>([]);
+  const [suppliers, setSuppliers] = useState<ApiSupplier[]>([]);
+  const [warehouses, setWarehouses] = useState<ApiWarehouse[]>([]);
+
   useEffect(() => {
     setRows(products);
   }, [products]);
 
-  /*
-   * Convert API ProductDto into frontend Product shape.
-   */
   function mapApiProduct(product: ApiProduct): Product {
     let status: Product["status"];
 
@@ -76,20 +81,14 @@ export default function ProductTable({ products }: Props) {
       name: product.name,
       sku: product.sku,
       category: product.category,
-
-      // Your current API has Price but no CostPrice.
       costPrice: 0,
       sellingPrice: product.price,
-
       stock: product.stockQuantity,
       minStock: product.reorderLevel,
       status,
     };
   }
 
-  /*
-   * Close any modal and reset modal state.
-   */
   function closeModal() {
     setModal(null);
     setSelectedProduct(null);
@@ -98,9 +97,7 @@ export default function ProductTable({ products }: Props) {
     setOpenMenu(null);
   }
 
-  /*
-   * VIEW PRODUCT
-   */
+  /* VIEW PRODUCT */
   async function handleView(id: number) {
     setOpenMenu(null);
     setModal("view");
@@ -118,9 +115,7 @@ export default function ProductTable({ products }: Props) {
     }
   }
 
-  /*
-   * EDIT PRODUCT
-   */
+  /* EDIT PRODUCT */
   async function handleEdit(id: number) {
     setOpenMenu(null);
     setModal("edit");
@@ -130,9 +125,18 @@ export default function ProductTable({ products }: Props) {
     setEditForm(null);
 
     try {
-      const product = await getProduct(id);
+      const [product, categoryList, supplierList, warehouseList] =
+        await Promise.all([
+          getProduct(id),
+          getCategories(),
+          getSuppliers(),
+          getWarehouses(),
+        ]);
 
       setSelectedProduct(product);
+      setCategories(categoryList);
+      setSuppliers(supplierList);
+      setWarehouses(warehouseList);
 
       setEditForm({
         name: product.name,
@@ -145,17 +149,40 @@ export default function ProductTable({ products }: Props) {
         reorderLevel: product.reorderLevel,
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load product.");
+      setError(
+        err instanceof Error ? err.message : "Failed to load product details.",
+      );
     } finally {
       setLoading(false);
     }
   }
 
-  /*
-   * SAVE EDIT
-   */
+  /* SAVE EDIT */
   async function handleSaveEdit() {
-    if (!selectedProduct || !editForm) {
+    if (!selectedProduct || !editForm) return;
+
+    if (!editForm.name.trim() || !editForm.sku.trim()) {
+      setError("Product name and SKU are required.");
+      return;
+    }
+
+    if (!editForm.categoryId || editForm.categoryId <= 0) {
+      setError("Please select a category.");
+      return;
+    }
+
+    if (!Number.isFinite(editForm.price) || editForm.price < 0.01) {
+      setError("Price must be at least 0.01.");
+      return;
+    }
+
+    if (
+      !Number.isInteger(editForm.stockQuantity) ||
+      editForm.stockQuantity < 0 ||
+      !Number.isInteger(editForm.reorderLevel) ||
+      editForm.reorderLevel < 0
+    ) {
+      setError("Stock and reorder level must be valid whole numbers.");
       return;
     }
 
@@ -164,8 +191,8 @@ export default function ProductTable({ products }: Props) {
 
     try {
       await updateProduct(selectedProduct.id, {
-        name: editForm.name,
-        sku: editForm.sku,
+        name: editForm.name.trim(),
+        sku: editForm.sku.trim(),
         categoryId: editForm.categoryId,
         supplierId: editForm.supplierId,
         warehouseId: editForm.warehouseId,
@@ -174,10 +201,7 @@ export default function ProductTable({ products }: Props) {
         reorderLevel: editForm.reorderLevel,
       });
 
-      /*
-       * PUT returns 204 No Content.
-       * Fetch the product again to get the latest data.
-       */
+      // PUT returns 204 No Content. Fetch the updated product.
       const updatedProduct = await getProduct(selectedProduct.id);
 
       setRows((currentRows) =>
@@ -198,13 +222,9 @@ export default function ProductTable({ products }: Props) {
     }
   }
 
-  /*
-   * DELETE PRODUCT
-   */
+  /* DELETE PRODUCT */
   async function handleDelete() {
-    if (!selectedProduct) {
-      return;
-    }
+    if (!selectedProduct) return;
 
     setLoading(true);
     setError("");
@@ -226,9 +246,7 @@ export default function ProductTable({ products }: Props) {
     }
   }
 
-  /*
-   * EMPTY STATE
-   */
+  /* EMPTY STATE */
   if (rows.length === 0) {
     return (
       <div className="flex min-h-[320px] flex-col items-center justify-center px-6 text-center">
@@ -279,7 +297,6 @@ export default function ProductTable({ products }: Props) {
                       <div className="truncate font-semibold">
                         {product.name}
                       </div>
-
                       <div className="mt-0.5 text-[11px] text-[var(--muted)]">
                         Product #{String(product.id).padStart(4, "0")}
                       </div>
@@ -355,11 +372,6 @@ export default function ProductTable({ products }: Props) {
                         onClick={() => {
                           setOpenMenu(null);
 
-                          /*
-                           * We already know the product ID.
-                           * Only the fields required by DeleteModal
-                           * are needed here.
-                           */
                           setSelectedProduct({
                             id: product.id,
                             name: product.name,
@@ -402,6 +414,9 @@ export default function ProductTable({ products }: Props) {
         <EditModal
           product={selectedProduct}
           form={editForm}
+          categories={categories}
+          suppliers={suppliers}
+          warehouses={warehouses}
           loading={loading}
           error={error}
           onChange={setEditForm}
@@ -423,18 +438,14 @@ export default function ProductTable({ products }: Props) {
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* STATUS                                                                     */
-/* -------------------------------------------------------------------------- */
+/* STATUS */
 
 function StatusBadge({ status }: { status: Product["status"] }) {
   const styles = {
     "In Stock":
       "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300",
-
     "Low Stock":
       "bg-orange-50 text-orange-600 dark:bg-orange-500/10 dark:text-orange-300",
-
     "Out of Stock":
       "bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-300",
   };
@@ -448,9 +459,7 @@ function StatusBadge({ status }: { status: Product["status"] }) {
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* ACTION ITEM                                                                */
-/* -------------------------------------------------------------------------- */
+/* ACTION ITEM */
 
 function ActionItem({
   icon,
@@ -479,9 +488,7 @@ function ActionItem({
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* MODAL SHELL                                                                */
-/* -------------------------------------------------------------------------- */
+/* MODAL SHELL */
 
 function ModalShell({
   title,
@@ -514,9 +521,7 @@ function ModalShell({
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* VIEW MODAL                                                                 */
-/* -------------------------------------------------------------------------- */
+/* VIEW MODAL */
 
 function ViewModal({
   product,
@@ -576,13 +581,14 @@ function ViewModal({
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* EDIT MODAL                                                                 */
-/* -------------------------------------------------------------------------- */
+/* EDIT MODAL */
 
 function EditModal({
   product,
   form,
+  categories,
+  suppliers,
+  warehouses,
   loading,
   error,
   onChange,
@@ -591,6 +597,9 @@ function EditModal({
 }: {
   product: ApiProduct | null;
   form: EditForm | null;
+  categories: ApiCategory[];
+  suppliers: ApiSupplier[];
+  warehouses: ApiWarehouse[];
   loading: boolean;
   error: string;
   onChange: (form: EditForm | null) => void;
@@ -626,12 +635,7 @@ function EditModal({
           <FormField label="Product Name">
             <input
               value={form.name}
-              onChange={(e) =>
-                onChange({
-                  ...form,
-                  name: e.target.value,
-                })
-              }
+              onChange={(e) => onChange({ ...form, name: e.target.value })}
               className="input"
             />
           </FormField>
@@ -639,20 +643,13 @@ function EditModal({
           <FormField label="SKU">
             <input
               value={form.sku}
-              onChange={(e) =>
-                onChange({
-                  ...form,
-                  sku: e.target.value,
-                })
-              }
+              onChange={(e) => onChange({ ...form, sku: e.target.value })}
               className="input"
             />
           </FormField>
 
-          <FormField label="Category ID">
-            <input
-              type="number"
-              min="1"
+          <FormField label="Category">
+            <select
               value={form.categoryId}
               onChange={(e) =>
                 onChange({
@@ -661,52 +658,70 @@ function EditModal({
                 })
               }
               className="input"
-            />
+              disabled={loading}
+            >
+              <option value={0}>Select a category</option>
+              {categories.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
+            </select>
           </FormField>
 
-          <div className="grid grid-cols-2 gap-4">
-            <FormField label="Supplier ID">
-              <input
-                type="number"
-                min="1"
-                value={form.supplierId ?? ""}
-                onChange={(e) =>
-                  onChange({
-                    ...form,
-                    supplierId: e.target.value ? Number(e.target.value) : null,
-                  })
-                }
-                className="input"
-              />
-            </FormField>
+          <FormField label="Supplier">
+            <select
+              value={form.supplierId ?? ""}
+              onChange={(e) =>
+                onChange({
+                  ...form,
+                  supplierId: e.target.value ? Number(e.target.value) : null,
+                })
+              }
+              className="input"
+              disabled={loading}
+            >
+              <option value="">No supplier</option>
+              {suppliers.map((supplier) => (
+                <option key={supplier.id} value={supplier.id}>
+                  {supplier.name}
+                </option>
+              ))}
+            </select>
+          </FormField>
 
-            <FormField label="Warehouse ID">
-              <input
-                type="number"
-                min="1"
-                value={form.warehouseId ?? ""}
-                onChange={(e) =>
-                  onChange({
-                    ...form,
-                    warehouseId: e.target.value ? Number(e.target.value) : null,
-                  })
-                }
-                className="input"
-              />
-            </FormField>
-          </div>
+          <FormField label="Warehouse">
+            <select
+              value={form.warehouseId ?? ""}
+              onChange={(e) =>
+                onChange({
+                  ...form,
+                  warehouseId: e.target.value ? Number(e.target.value) : null,
+                })
+              }
+              className="input"
+              disabled={loading}
+            >
+              <option value="">No warehouse</option>
+              {warehouses.map((warehouse) => (
+                <option key={warehouse.id} value={warehouse.id}>
+                  {warehouse.name}
+                </option>
+              ))}
+            </select>
+          </FormField>
 
           <div className="grid grid-cols-3 gap-4">
             <FormField label="Price">
               <input
                 type="number"
-                min="0"
+                min="0.01"
                 step="0.01"
                 value={form.price}
                 onChange={(e) =>
                   onChange({
                     ...form,
-                    price: Number(e.target.value),
+                    price: e.target.value === "" ? 0 : Number(e.target.value),
                   })
                 }
                 className="input"
@@ -717,11 +732,13 @@ function EditModal({
               <input
                 type="number"
                 min="0"
+                step="1"
                 value={form.stockQuantity}
                 onChange={(e) =>
                   onChange({
                     ...form,
-                    stockQuantity: Number(e.target.value),
+                    stockQuantity:
+                      e.target.value === "" ? 0 : Number(e.target.value),
                   })
                 }
                 className="input"
@@ -732,11 +749,13 @@ function EditModal({
               <input
                 type="number"
                 min="0"
+                step="1"
                 value={form.reorderLevel}
                 onChange={(e) =>
                   onChange({
                     ...form,
-                    reorderLevel: Number(e.target.value),
+                    reorderLevel:
+                      e.target.value === "" ? 0 : Number(e.target.value),
                   })
                 }
                 className="input"
@@ -762,7 +781,6 @@ function EditModal({
             className="inline-flex items-center gap-2 rounded-lg bg-violet-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {loading && <Loader2 size={14} className="animate-spin" />}
-
             {loading ? "Saving..." : "Save Changes"}
           </button>
         </div>
@@ -771,9 +789,7 @@ function EditModal({
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* DELETE MODAL                                                               */
-/* -------------------------------------------------------------------------- */
+/* DELETE MODAL */
 
 function DeleteModal({
   product,
@@ -831,7 +847,6 @@ function DeleteModal({
             className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {loading && <Loader2 size={14} className="animate-spin" />}
-
             {loading ? "Deleting..." : "Delete Product"}
           </button>
         </div>
@@ -840,9 +855,7 @@ function DeleteModal({
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* FORM HELPERS                                                               */
-/* -------------------------------------------------------------------------- */
+/* FORM HELPERS */
 
 function FormField({
   label,
@@ -856,7 +869,6 @@ function FormField({
       <span className="mb-1.5 block text-xs font-medium text-[var(--muted)]">
         {label}
       </span>
-
       {children}
     </label>
   );
@@ -868,7 +880,6 @@ function Detail({ label, value }: { label: string; value: string }) {
       <p className="text-[10px] uppercase tracking-wide text-[var(--muted)]">
         {label}
       </p>
-
       <p className="mt-1 text-xs font-semibold">{value}</p>
     </div>
   );

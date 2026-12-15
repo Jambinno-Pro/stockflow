@@ -17,6 +17,18 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5250/api";
+
+type Profile = {
+  id: string;
+  fullName: string;
+  email: string;
+  phoneNumber: string | null;
+  role: string;
+  isActive: boolean;
+  createdAt: string;
+};
+
 export default function Topbar({
   onMenu,
   onTheme,
@@ -32,8 +44,40 @@ export default function Topbar({
   const [searchQuery, setSearchQuery] = useState("");
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [profile, setProfile] = useState<Profile | null>(null);
 
   const searchRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const fetchProfile = async () => {
+      const token = sessionStorage.getItem("stockflow_access_token");
+
+      if (!token) return;
+
+      try {
+        const response = await fetch(`${API_URL}/Auth/me`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+
+        if (!response.ok) {
+          if (response.status === 401) {
+            sessionStorage.removeItem("stockflow_access_token");
+            router.replace("/login");
+          }
+          return;
+        }
+
+        const data: Profile = await response.json();
+        setProfile(data);
+      } catch (error) {
+        console.error("Unable to load account profile:", error);
+      }
+    };
+
+    fetchProfile();
+  }, [router]);
 
   useEffect(() => {
     function handleShortcut(event: KeyboardEvent) {
@@ -61,6 +105,24 @@ export default function Topbar({
       searchRef.current?.focus();
     }
   }, [searchOpen]);
+
+  const initials = profile?.fullName
+    ? profile.fullName
+        .split(" ")
+        .filter(Boolean)
+        .map((part) => part[0])
+        .join("")
+        .slice(0, 2)
+        .toUpperCase()
+    : "U";
+
+  const roleLabel =
+    profile?.role === "Administrator" ? "Administrator" : "Staff Member";
+
+  const accountRoleLabel =
+    profile?.role === "Administrator"
+      ? "Company Administrator"
+      : "Staff Member";
 
   const searchItems = [
     { label: "Dashboard", description: "Overview and statistics", path: "/" },
@@ -97,6 +159,20 @@ export default function Topbar({
       description: "Configure your company",
       path: "/settings",
     },
+    {
+      label: "My Profile",
+      description: "View your personal account details",
+      path: "/profile",
+    },
+    ...(profile?.role === "Administrator"
+      ? [
+          {
+            label: "Users",
+            description: "Manage system users and permissions",
+            path: "/users",
+          },
+        ]
+      : []),
   ];
 
   const filteredItems = searchItems.filter((item) =>
@@ -118,11 +194,10 @@ export default function Topbar({
 
     if (!confirmed) return;
 
+    sessionStorage.removeItem("stockflow_access_token");
     setAccountOpen(false);
-
-    window.alert(
-      "Authentication is not connected yet. Sign out will be available once login and authentication are implemented.",
-    );
+    router.replace("/login");
+    router.refresh();
   }
 
   return (
@@ -251,7 +326,7 @@ export default function Topbar({
             )}
           </div>
 
-          {/* Administrator Account */}
+          {/* User Account */}
           <div className="relative ml-1 border-l border-[var(--border)] pl-3">
             <button
               onClick={() => {
@@ -259,19 +334,19 @@ export default function Topbar({
                 setNotificationsOpen(false);
               }}
               className="flex items-center gap-2 rounded-xl p-1.5 text-left transition hover:bg-blue-50 dark:hover:bg-blue-500/10"
-              aria-label="Administrator account menu"
+              aria-label="User account menu"
               aria-expanded={accountOpen}
             >
               <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-blue-100 text-xs font-bold text-blue-700 ring-1 ring-blue-200 dark:bg-blue-500/15 dark:text-blue-300 dark:ring-blue-500/20">
-                IJ
+                {initials}
               </div>
 
               <div className="hidden lg:block">
                 <div className="text-sm font-semibold text-[var(--text)]">
-                  Innocent Jambaya
+                  {profile?.fullName || "Loading account..."}
                 </div>
                 <div className="text-[11px] text-[var(--muted)]">
-                  Administrator
+                  {profile ? roleLabel : "StockFlow User"}
                 </div>
               </div>
 
@@ -288,14 +363,17 @@ export default function Topbar({
                 <div className="border-b border-[var(--border)] px-4 py-4">
                   <div className="flex items-center gap-3">
                     <div className="grid h-10 w-10 place-items-center rounded-full bg-blue-100 font-bold text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
-                      IJ
+                      {initials}
                     </div>
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold">
-                        Innocent Jambaya
+                        {profile?.fullName || "Loading account..."}
+                      </p>
+                      <p className="truncate text-xs text-[var(--muted)]">
+                        {profile?.email || ""}
                       </p>
                       <p className="text-xs text-[var(--muted)]">
-                        Company Administrator
+                        {profile ? accountRoleLabel : ""}
                       </p>
                     </div>
                   </div>
@@ -315,21 +393,12 @@ export default function Topbar({
                     className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[var(--text)] hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-500/10 dark:hover:text-blue-300"
                   >
                     <Settings size={17} />
-                    Company Settings
+                    Account & Settings
                   </button>
 
                   <div className="my-2 border-t border-[var(--border)]" />
-
-                  <button
-                    onClick={() => navigateTo("/settings")}
-                    className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[var(--text)] hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-500/10 dark:hover:text-blue-300"
-                  >
-                    <ShieldCheck size={17} />
-                    Account & Security
-                  </button>
                 </div>
 
-                {/* Sign Out */}
                 <div className="border-t border-[var(--border)] p-2">
                   <button
                     onClick={handleSignOut}

@@ -1,5 +1,8 @@
 "use client";
 
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Boxes, X, ChevronLeft } from "lucide-react";
@@ -20,6 +23,21 @@ export default function Sidebar({
   onToggleCollapse,
 }: SidebarProps) {
   const pathname = usePathname();
+
+  const [isAdmin, setIsAdmin] = useState(false);
+
+  useEffect(() => {
+    const token = sessionStorage.getItem("stockflow_access_token");
+
+    if (!token) return;
+
+    try {
+      const payload = JSON.parse(atob(token.split(".")[1]));
+      setIsAdmin(payload.role === "Administrator");
+    } catch {
+      setIsAdmin(false);
+    }
+  }, []);
 
   const isActive = (href: string) => {
     if (href === "/") return pathname === "/";
@@ -98,7 +116,7 @@ export default function Sidebar({
         aria-label="Main navigation"
         className={[
           "fixed inset-y-0 left-0 z-50 flex flex-col",
-          collapsed ? "w-[76px]" : "w-[260px]",
+          collapsed ? "w-[90px]" : "w-[278px]",
           "border-r border-[var(--border)] bg-[var(--sidebar)]",
           "px-3 py-5",
           "transition-[width,transform] duration-300 ease-in-out",
@@ -157,10 +175,13 @@ export default function Sidebar({
         </div>
 
         {/* Navigation */}
-        <nav className="scrollbar flex-1 space-y-7 overflow-y-auto overflow-x-hidden">
+        <nav className="scrollbar flex-1 space-y-7 overflow-y-auto overflow-x-hidden [scrollbar-width:none] hover:[scrollbar-width:thin] [&::-webkit-scrollbar]:w-0 hover:[&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-transparent hover:[&::-webkit-scrollbar-thumb]:bg-gray-400/60">
           {renderSection("MAIN", mainNav)}
           {renderSection("INVENTORY", inventoryNav)}
-          {renderSection("SYSTEM", systemNav)}
+          {renderSection(
+            "SYSTEM",
+            systemNav.filter((item) => item.href !== "/users" || isAdmin),
+          )}
         </nav>
       </aside>
     </>

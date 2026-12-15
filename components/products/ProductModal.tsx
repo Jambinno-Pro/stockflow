@@ -10,13 +10,19 @@ import {
   Loader2,
   Package,
   Tag,
+  Warehouse,
+  Truck,
   X,
 } from "lucide-react";
 
 import {
   createProduct,
   getCategories,
+  getSuppliers,
+  getWarehouses,
   type ApiCategory,
+  type ApiSupplier,
+  type ApiWarehouse,
 } from "@/lib/productsApi";
 
 type Props = {
@@ -28,6 +34,8 @@ export default function ProductModal({ onClose, onCreated }: Props) {
   const [name, setName] = useState("");
   const [sku, setSku] = useState("");
   const [categoryId, setCategoryId] = useState("");
+  const [supplierId, setSupplierId] = useState("");
+  const [warehouseId, setWarehouseId] = useState("");
   const [description, setDescription] = useState("");
   const [costPrice, setCostPrice] = useState("");
   const [sellingPrice, setSellingPrice] = useState("");
@@ -36,41 +44,50 @@ export default function ProductModal({ onClose, onCreated }: Props) {
   const [barcode, setBarcode] = useState("");
 
   const [categories, setCategories] = useState<ApiCategory[]>([]);
+  const [suppliers, setSuppliers] = useState<ApiSupplier[]>([]);
+  const [warehouses, setWarehouses] = useState<ApiWarehouse[]>([]);
 
-  const [loadingCategories, setLoadingCategories] = useState(true);
-
+  const [loadingData, setLoadingData] = useState(true);
   const [saving, setSaving] = useState(false);
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
 
   /* ------------------------------------------------------------------------ */
-  /* Load Categories                                                          */
+  /* Load Categories, Suppliers and Warehouses                               */
   /* ------------------------------------------------------------------------ */
 
   useEffect(() => {
-    async function loadCategories() {
+    async function loadFormData() {
       try {
-        setLoadingCategories(true);
+        setLoadingData(true);
         setError("");
 
-        const data = await getCategories();
+        const [categoryData, supplierData, warehouseData] = await Promise.all([
+          getCategories(),
+          getSuppliers(),
+          getWarehouses(),
+        ]);
 
-        setCategories(data);
+        setCategories(categoryData);
+        setSuppliers(supplierData);
+        setWarehouses(warehouseData);
 
-        if (data.length > 0) {
-          setCategoryId(String(data[0].id));
+        if (categoryData.length > 0) {
+          setCategoryId(String(categoryData[0].id));
         }
       } catch (err) {
         setError(
-          err instanceof Error ? err.message : "Failed to load categories.",
+          err instanceof Error
+            ? err.message
+            : "Failed to load product form data.",
         );
       } finally {
-        setLoadingCategories(false);
+        setLoadingData(false);
       }
     }
 
-    loadCategories();
+    loadFormData();
   }, []);
 
   /* ------------------------------------------------------------------------ */
@@ -102,17 +119,29 @@ export default function ProductModal({ onClose, onCreated }: Props) {
       return;
     }
 
-    if (Number.isNaN(sellingPriceNumber) || sellingPriceNumber < 0) {
+    if (
+      sellingPrice.trim() === "" ||
+      !Number.isFinite(sellingPriceNumber) ||
+      sellingPriceNumber < 0.01
+    ) {
       setError("Please enter a valid selling price.");
       return;
     }
 
-    if (Number.isNaN(stockNumber) || stockNumber < 0) {
+    if (
+      stock.trim() === "" ||
+      !Number.isInteger(stockNumber) ||
+      stockNumber < 0
+    ) {
       setError("Please enter a valid stock quantity.");
       return;
     }
 
-    if (Number.isNaN(minimumStock) || minimumStock < 0) {
+    if (
+      minStock.trim() === "" ||
+      !Number.isInteger(minimumStock) ||
+      minimumStock < 0
+    ) {
       setError("Please enter a valid minimum stock level.");
       return;
     }
@@ -124,8 +153,8 @@ export default function ProductModal({ onClose, onCreated }: Props) {
         name: name.trim(),
         sku: sku.trim(),
         categoryId: Number(categoryId),
-        supplierId: null,
-        warehouseId: null,
+        supplierId: supplierId ? Number(supplierId) : null,
+        warehouseId: warehouseId ? Number(warehouseId) : null,
         price: sellingPriceNumber,
         stockQuantity: stockNumber,
         reorderLevel: minimumStock,
@@ -133,10 +162,6 @@ export default function ProductModal({ onClose, onCreated }: Props) {
 
       setSuccess(true);
 
-      /*
-       * Give the user a short visual confirmation before
-       * closing and refreshing the product list.
-       */
       setTimeout(() => {
         onCreated();
       }, 500);
@@ -171,7 +196,6 @@ export default function ProductModal({ onClose, onCreated }: Props) {
 
             <div>
               <h2 className="text-base font-semibold">Add Product</h2>
-
               <p className="text-xs text-[var(--muted)]">
                 Add a new product to your inventory.
               </p>
@@ -196,7 +220,6 @@ export default function ProductModal({ onClose, onCreated }: Props) {
             {error && (
               <div className="mb-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-300">
                 <AlertCircle size={16} className="mt-0.5 shrink-0" />
-
                 <span>{error}</span>
               </div>
             )}
@@ -205,7 +228,6 @@ export default function ProductModal({ onClose, onCreated }: Props) {
             {success && (
               <div className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-300">
                 <CheckCircle2 size={16} className="shrink-0" />
-
                 <span>Product created successfully.</span>
               </div>
             )}
@@ -253,9 +275,9 @@ export default function ProductModal({ onClose, onCreated }: Props) {
                   value={categoryId}
                   onChange={(event) => setCategoryId(event.target.value)}
                   className="input"
-                  disabled={saving || loadingCategories}
+                  disabled={saving || loadingData}
                 >
-                  {loadingCategories ? (
+                  {loadingData ? (
                     <option value="">Loading categories...</option>
                   ) : categories.length === 0 ? (
                     <option value="">No categories available</option>
@@ -266,6 +288,42 @@ export default function ProductModal({ onClose, onCreated }: Props) {
                       </option>
                     ))
                   )}
+                </select>
+              </Field>
+
+              {/* Supplier */}
+              <Field label="Supplier" icon={<Truck size={15} />}>
+                <select
+                  value={supplierId}
+                  onChange={(event) => setSupplierId(event.target.value)}
+                  className="input"
+                  disabled={saving || loadingData}
+                >
+                  <option value="">No supplier</option>
+
+                  {suppliers.map((supplier) => (
+                    <option key={supplier.id} value={supplier.id}>
+                      {supplier.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+
+              {/* Warehouse */}
+              <Field label="Warehouse" icon={<Warehouse size={15} />}>
+                <select
+                  value={warehouseId}
+                  onChange={(event) => setWarehouseId(event.target.value)}
+                  className="input"
+                  disabled={saving || loadingData}
+                >
+                  <option value="">No warehouse</option>
+
+                  {warehouses.map((warehouse) => (
+                    <option key={warehouse.id} value={warehouse.id}>
+                      {warehouse.name}
+                    </option>
+                  ))}
                 </select>
               </Field>
 
@@ -302,7 +360,7 @@ export default function ProductModal({ onClose, onCreated }: Props) {
 
                   <input
                     required
-                    min="0"
+                    min="0.01"
                     step="0.01"
                     type="number"
                     value={sellingPrice}
@@ -319,6 +377,7 @@ export default function ProductModal({ onClose, onCreated }: Props) {
                 <input
                   required
                   min="0"
+                  step="1"
                   type="number"
                   value={stock}
                   onChange={(event) => setStock(event.target.value)}
@@ -337,6 +396,7 @@ export default function ProductModal({ onClose, onCreated }: Props) {
                 <input
                   required
                   min="0"
+                  step="1"
                   type="number"
                   value={minStock}
                   onChange={(event) => setMinStock(event.target.value)}
@@ -366,9 +426,9 @@ export default function ProductModal({ onClose, onCreated }: Props) {
             {/* API note */}
             <div className="mt-4 rounded-xl border border-violet-200 bg-violet-50 p-3 text-xs text-violet-700 dark:border-violet-500/20 dark:bg-violet-500/10 dark:text-violet-300">
               <strong>Inventory note:</strong> The current API stores the
-              product name, SKU, category, selling price, stock quantity and
-              reorder level. Cost price, barcode and description are currently
-              kept in the form but are not yet stored by the backend.
+              product name, SKU, category, supplier, warehouse, selling price,
+              stock quantity and reorder level. Cost price, barcode and
+              description are not yet stored by the backend.
             </div>
           </div>
 
@@ -385,7 +445,7 @@ export default function ProductModal({ onClose, onCreated }: Props) {
 
             <button
               type="submit"
-              disabled={saving || loadingCategories || categories.length === 0}
+              disabled={saving || loadingData || categories.length === 0}
               className="inline-flex items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {saving ? (
@@ -438,10 +498,6 @@ export default function ProductModal({ onClose, onCreated }: Props) {
         select.input {
           cursor: pointer;
         }
-
-        select.input:disabled {
-          cursor: not-allowed;
-        }
       `}</style>
     </div>
   );
@@ -466,9 +522,7 @@ function Field({
     <div>
       <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold">
         {icon}
-
         {label}
-
         {required && <span className="text-red-500">*</span>}
       </label>
 

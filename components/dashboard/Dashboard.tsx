@@ -5,6 +5,7 @@ import WarehouseChart from "./WarehouseChart";
 import LowStock from "./LowStock";
 import TransactionsTable from "./TransactionsTable";
 import { getDashboard } from "@/lib/api";
+import WelcomeMessage from "./WelcomeMessage";
 
 export default async function Dashboard() {
   const dashboard = await getDashboard();
@@ -39,9 +40,7 @@ export default async function Dashboard() {
             Dashboard
           </h1>
 
-          <p className="mt-1 text-sm text-[var(--muted)]">
-            Welcome back, Innocent!
-          </p>
+          <WelcomeMessage />
         </div>
 
         <div className="inline-flex w-fit items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-xs font-medium text-[var(--muted)]">
@@ -71,7 +70,7 @@ export default async function Dashboard() {
         <StatCard
           icon="cart"
           label="Stock Value"
-          value={`$${dashboard.totalStockValue.toLocaleString(undefined, {
+          value={`R${dashboard.totalStockValue.toLocaleString(undefined, {
             minimumFractionDigits: 2,
             maximumFractionDigits: 2,
           })}`}

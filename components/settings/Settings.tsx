@@ -177,6 +177,26 @@ export default function Settings() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [isAdmin, setIsAdmin] = useState(false);
+
+  useEffect(() => {
+    const token = sessionStorage.getItem("stockflow_access_token");
+
+    if (!token) {
+      setIsAdmin(false);
+      return;
+    }
+
+    try {
+      const payload = JSON.parse(
+        atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")),
+      );
+
+      setIsAdmin(payload.role === "Administrator");
+    } catch {
+      setIsAdmin(false);
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -398,7 +418,7 @@ export default function Settings() {
                     placeholder="Enter your company name"
                     maxLength={150}
                     required
-                    disabled={saving}
+                    disabled={!isAdmin || saving}
                   />
                 </div>
 
@@ -411,7 +431,7 @@ export default function Settings() {
                     placeholder="Company registration number (optional)"
                     maxLength={100}
                     icon={<FileText className="h-4 w-4" />}
-                    disabled={saving}
+                    disabled={!isAdmin || saving}
                   />
                 </div>
               </div>
@@ -446,7 +466,7 @@ export default function Settings() {
                     placeholder="Street, building, or business premises"
                     rows={3}
                     maxLength={500}
-                    disabled={saving}
+                    disabled={!isAdmin || saving}
                   />
                 </div>
 
@@ -457,7 +477,7 @@ export default function Settings() {
                   onChange={handleChange}
                   placeholder="e.g. Cape Town"
                   maxLength={100}
-                  disabled={saving}
+                  disabled={!isAdmin || saving}
                 />
 
                 <Field
@@ -467,7 +487,7 @@ export default function Settings() {
                   onChange={handleChange}
                   placeholder="e.g. Western Cape"
                   maxLength={100}
-                  disabled={saving}
+                  disabled={!isAdmin || saving}
                 />
 
                 <Field
@@ -477,7 +497,7 @@ export default function Settings() {
                   onChange={handleChange}
                   placeholder="Enter postal code"
                   maxLength={20}
-                  disabled={saving}
+                  disabled={!isAdmin || saving}
                 />
 
                 <Field
@@ -487,7 +507,7 @@ export default function Settings() {
                   onChange={handleChange}
                   placeholder="e.g. South Africa"
                   maxLength={100}
-                  disabled={saving}
+                  disabled={!isAdmin || saving}
                 />
               </div>
             </section>
@@ -522,7 +542,7 @@ export default function Settings() {
                     placeholder="company@example.com"
                     maxLength={254}
                     icon={<Mail className="h-4 w-4" />}
-                    disabled={saving}
+                    disabled={!isAdmin || saving}
                   />
                 </div>
 
@@ -535,7 +555,7 @@ export default function Settings() {
                   placeholder="+27 ..."
                   maxLength={30}
                   icon={<Phone className="h-4 w-4" />}
-                  disabled={saving}
+                  disabled={!isAdmin || saving}
                 />
 
                 <Field
@@ -547,7 +567,7 @@ export default function Settings() {
                   placeholder="Optional alternative number"
                   maxLength={30}
                   icon={<Phone className="h-4 w-4" />}
-                  disabled={saving}
+                  disabled={!isAdmin || saving}
                 />
 
                 <div className="min-w-0 md:col-span-2">
@@ -559,7 +579,7 @@ export default function Settings() {
                     placeholder="https://www.example.com"
                     maxLength={250}
                     icon={<Globe className="h-4 w-4" />}
-                    disabled={saving}
+                    disabled={!isAdmin || saving}
                   />
                 </div>
               </div>
@@ -573,18 +593,20 @@ export default function Settings() {
                   : "Your changes will be saved to the database."}
               </p>
 
-              <button
-                type="submit"
-                disabled={saving || !form.companyName.trim()}
-                className="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
-              >
-                {saving ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Save className="h-4 w-4" />
-                )}
-                {saving ? "Saving changes..." : "Save changes"}
-              </button>
+              {isAdmin && (
+                <button
+                  type="submit"
+                  disabled={saving || !form.companyName.trim()}
+                  className="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+                >
+                  {saving ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Save className="h-4 w-4" />
+                  )}
+                  {saving ? "Saving changes..." : "Save changes"}
+                </button>
+              )}
             </section>
           </form>
 

@@ -1,5 +1,17 @@
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5250/api";
 
+function getAuthHeaders(): HeadersInit {
+  const token =
+    typeof window !== "undefined"
+      ? sessionStorage.getItem("stockflow_access_token")
+      : null;
+
+  return {
+    "Content-Type": "application/json",
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
+
 /* =========================================================
    PRODUCT TYPES
 ========================================================= */
@@ -8,16 +20,12 @@ export type ApiProduct = {
   id: number;
   name: string;
   sku: string;
-
   categoryId: number;
   category: string;
-
   supplierId: number | null;
   supplier: string;
-
   warehouseId: number | null;
   warehouse: string;
-
   price: number;
   stockQuantity: number;
   reorderLevel: number;
@@ -79,6 +87,38 @@ export type ApiCategory = {
 };
 
 /* =========================================================
+   SUPPLIER TYPES
+========================================================= */
+
+export type ApiSupplier = {
+  id: number;
+  name: string;
+  contactPerson: string;
+  email: string;
+  phone: string;
+  address: string;
+  city: string;
+  country: string;
+  createdAt: string;
+  productCount: number;
+};
+
+/* =========================================================
+   WAREHOUSE TYPES
+========================================================= */
+
+export type ApiWarehouse = {
+  id: number;
+  name: string;
+  code: string;
+  address: string;
+  city: string;
+  country: string;
+  createdAt: string;
+  productCount: number;
+};
+
+/* =========================================================
    ERROR HANDLING
 ========================================================= */
 
@@ -86,13 +126,8 @@ async function getErrorMessage(response: Response): Promise<string> {
   try {
     const data = await response.json();
 
-    if (data?.message) {
-      return data.message;
-    }
-
-    if (data?.title) {
-      return data.title;
-    }
+    if (data?.message) return data.message;
+    if (data?.title) return data.title;
 
     if (data?.errors) {
       const errors = Object.values(data.errors)
@@ -100,9 +135,7 @@ async function getErrorMessage(response: Response): Promise<string> {
         .filter(Boolean)
         .join(" ");
 
-      if (errors) {
-        return errors;
-      }
+      if (errors) return errors;
     }
 
     return "Something went wrong.";
@@ -120,25 +153,15 @@ export async function getProducts(
 ): Promise<ProductsResponse> {
   const query = new URLSearchParams();
 
-  if (params?.search) {
-    query.set("search", params.search);
-  }
-
-  if (params?.categoryId !== undefined) {
+  if (params?.search) query.set("search", params.search);
+  if (params?.categoryId !== undefined)
     query.set("categoryId", String(params.categoryId));
-  }
-
-  if (params?.supplierId !== undefined) {
+  if (params?.supplierId !== undefined)
     query.set("supplierId", String(params.supplierId));
-  }
-
-  if (params?.warehouseId !== undefined) {
+  if (params?.warehouseId !== undefined)
     query.set("warehouseId", String(params.warehouseId));
-  }
-
-  if (params?.lowStock !== undefined) {
+  if (params?.lowStock !== undefined)
     query.set("lowStock", String(params.lowStock));
-  }
 
   query.set("page", String(params?.page ?? 1));
   query.set("pageSize", String(params?.pageSize ?? 100));
@@ -150,9 +173,7 @@ export async function getProducts(
     cache: "no-store",
   });
 
-  if (!response.ok) {
-    throw new Error(await getErrorMessage(response));
-  }
+  if (!response.ok) throw new Error(await getErrorMessage(response));
 
   return response.json();
 }
@@ -167,9 +188,7 @@ export async function getProduct(id: number): Promise<ApiProduct> {
     cache: "no-store",
   });
 
-  if (!response.ok) {
-    throw new Error(await getErrorMessage(response));
-  }
+  if (!response.ok) throw new Error(await getErrorMessage(response));
 
   return response.json();
 }
@@ -183,15 +202,11 @@ export async function createProduct(
 ): Promise<ApiProduct> {
   const response = await fetch(`${API_URL}/products`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers: getAuthHeaders(),
     body: JSON.stringify(payload),
   });
 
-  if (!response.ok) {
-    throw new Error(await getErrorMessage(response));
-  }
+  if (!response.ok) throw new Error(await getErrorMessage(response));
 
   return response.json();
 }
@@ -206,15 +221,11 @@ export async function updateProduct(
 ): Promise<void> {
   const response = await fetch(`${API_URL}/products/${id}`, {
     method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers: getAuthHeaders(),
     body: JSON.stringify(payload),
   });
 
-  if (!response.ok) {
-    throw new Error(await getErrorMessage(response));
-  }
+  if (!response.ok) throw new Error(await getErrorMessage(response));
 }
 
 /* =========================================================
@@ -224,11 +235,10 @@ export async function updateProduct(
 export async function deleteProduct(id: number): Promise<void> {
   const response = await fetch(`${API_URL}/products/${id}`, {
     method: "DELETE",
+    headers: getAuthHeaders(),
   });
 
-  if (!response.ok) {
-    throw new Error(await getErrorMessage(response));
-  }
+  if (!response.ok) throw new Error(await getErrorMessage(response));
 }
 
 /* =========================================================
@@ -241,9 +251,37 @@ export async function getCategories(): Promise<ApiCategory[]> {
     cache: "no-store",
   });
 
-  if (!response.ok) {
-    throw new Error(await getErrorMessage(response));
-  }
+  if (!response.ok) throw new Error(await getErrorMessage(response));
+
+  return response.json();
+}
+
+/* =========================================================
+   GET SUPPLIERS
+========================================================= */
+
+export async function getSuppliers(): Promise<ApiSupplier[]> {
+  const response = await fetch(`${API_URL}/suppliers`, {
+    method: "GET",
+    cache: "no-store",
+  });
+
+  if (!response.ok) throw new Error(await getErrorMessage(response));
+
+  return response.json();
+}
+
+/* =========================================================
+   GET WAREHOUSES
+========================================================= */
+
+export async function getWarehouses(): Promise<ApiWarehouse[]> {
+  const response = await fetch(`${API_URL}/warehouses`, {
+    method: "GET",
+    cache: "no-store",
+  });
+
+  if (!response.ok) throw new Error(await getErrorMessage(response));
 
   return response.json();
 }

@@ -72,6 +72,11 @@ export const systemNav: NavigationItem[] = [
     icon: BarChart3,
   },
   {
+    label: "Users",
+    href: "/users",
+    icon: Users,
+  },
+  {
     label: "Settings",
     href: "/settings",
     icon: Settings,
