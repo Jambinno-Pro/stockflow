@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -15,7 +16,6 @@ import {
 
 import ProductTable from "./ProductTable";
 import ProductModal from "./ProductModal";
-
 import { getProducts, type ApiProduct } from "@/lib/productsApi";
 
 /* -------------------------------------------------------------------------- */
@@ -56,11 +56,8 @@ function mapApiProduct(product: ApiProduct): Product {
     name: product.name,
     sku: product.sku,
     category: product.category,
-
-    // The current .NET API only has Price.
     costPrice: 0,
     sellingPrice: product.price,
-
     stock: product.stockQuantity,
     minStock: product.reorderLevel,
     status,
@@ -72,8 +69,9 @@ function mapApiProduct(product: ApiProduct): Product {
 /* -------------------------------------------------------------------------- */
 
 export default function Products() {
-  const [products, setProducts] = useState<Product[]>([]);
+  const router = useRouter();
 
+  const [products, setProducts] = useState<Product[]>([]);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All Categories");
   const [status, setStatus] = useState("All Status");
@@ -98,9 +96,7 @@ export default function Products() {
         pageSize: 100,
       });
 
-      const mappedProducts = response.items.map(mapApiProduct);
-
-      setProducts(mappedProducts);
+      setProducts(response.items.map(mapApiProduct));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load products.");
     } finally {
@@ -111,6 +107,21 @@ export default function Products() {
   useEffect(() => {
     loadProducts();
   }, []);
+
+  /* ------------------------------------------------------------------------ */
+  /* Add Product - Requires Login                                             */
+  /* ------------------------------------------------------------------------ */
+
+  const handleAddProduct = () => {
+    const token = sessionStorage.getItem("stockflow_access_token");
+
+    if (!token) {
+      router.push("/login");
+      return;
+    }
+
+    setShowModal(true);
+  };
 
   /* ------------------------------------------------------------------------ */
   /* Categories                                                               */
@@ -151,21 +162,19 @@ export default function Products() {
   /* Statistics                                                               */
   /* ------------------------------------------------------------------------ */
 
-  const statistics = useMemo(() => {
-    return {
+  const statistics = useMemo(
+    () => ({
       total: products.length,
-
       inStock: products.filter((product) => product.status === "In Stock")
         .length,
-
       lowStock: products.filter((product) => product.status === "Low Stock")
         .length,
-
       outOfStock: products.filter(
         (product) => product.status === "Out of Stock",
       ).length,
-    };
-  }, [products]);
+    }),
+    [products],
+  );
 
   /* ------------------------------------------------------------------------ */
   /* Product Created                                                          */
@@ -173,9 +182,6 @@ export default function Products() {
 
   const handleProductCreated = async () => {
     setShowModal(false);
-
-    // Reload from the database so the UI always reflects
-    // the actual .NET API / SQL Server data.
     await loadProducts();
   };
 
@@ -199,7 +205,6 @@ export default function Products() {
         <div className="flex min-h-[500px] items-center justify-center">
           <div className="flex flex-col items-center gap-3">
             <Loader2 size={30} className="animate-spin text-violet-600" />
-
             <p className="text-sm text-[var(--muted)]">Loading products...</p>
           </div>
         </div>
@@ -218,7 +223,6 @@ export default function Products() {
           <h1 className="text-2xl font-bold tracking-tight md:text-[28px]">
             Products
           </h1>
-
           <p className="mt-1 text-sm text-[var(--muted)]">
             Manage your inventory products, pricing and stock levels.
           </p>
@@ -257,13 +261,11 @@ export default function Products() {
 
   return (
     <main className="px-4 py-6 md:px-7 md:py-7">
-      {/* Page Header */}
       <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight md:text-[28px]">
             Products
           </h1>
-
           <p className="mt-1 text-sm text-[var(--muted)]">
             Manage your inventory products, pricing and stock levels.
           </p>
@@ -271,7 +273,7 @@ export default function Products() {
 
         <button
           type="button"
-          onClick={() => setShowModal(true)}
+          onClick={handleAddProduct}
           className="inline-flex w-fit items-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:bg-violet-700 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-violet-500/40"
         >
           <Plus size={17} />
@@ -315,10 +317,8 @@ export default function Products() {
 
       {/* Products Card */}
       <section className="card mt-4 overflow-hidden">
-        {/* Toolbar */}
         <div className="border-b border-[var(--border)] p-4 md:p-5">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            {/* Search */}
             <div className="flex h-10 w-full items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 transition-colors focus-within:border-violet-500 lg:max-w-md">
               <Search size={17} className="shrink-0 text-[var(--muted)]" />
 
@@ -332,7 +332,6 @@ export default function Products() {
               />
             </div>
 
-            {/* Filters */}
             <div className="flex flex-wrap gap-2">
               <FilterSelect
                 value={category}
@@ -361,21 +360,9 @@ export default function Products() {
                   "inline-flex h-10 items-center gap-2 rounded-xl border px-3",
                   "text-xs font-semibold transition-all duration-200",
                   "focus:outline-none focus:ring-2 focus:ring-violet-500/30",
-
                   showFilters
-                    ? [
-                        "border-violet-300",
-                        "bg-violet-50 text-violet-700",
-                        "dark:border-violet-500/30",
-                        "dark:bg-violet-500/10",
-                        "dark:text-violet-300",
-                      ].join(" ")
-                    : [
-                        "border-[var(--border)]",
-                        "bg-[var(--surface)]",
-                        "text-[var(--muted)]",
-                        "hover:text-[var(--text)]",
-                      ].join(" "),
+                    ? "border-violet-300 bg-violet-50 text-violet-700 dark:border-violet-500/30 dark:bg-violet-500/10 dark:text-violet-300"
+                    : "border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:text-[var(--text)]",
                 ].join(" ")}
               >
                 <SlidersHorizontal size={15} />
@@ -384,7 +371,6 @@ export default function Products() {
             </div>
           </div>
 
-          {/* Filter Summary */}
           {showFilters && (
             <div className="mt-3 rounded-xl border border-[var(--border)] bg-gray-50 p-3 dark:bg-white/[0.02]">
               <div className="flex flex-col gap-2 text-xs text-[var(--muted)] sm:flex-row sm:items-center sm:justify-between">
@@ -412,7 +398,6 @@ export default function Products() {
           )}
         </div>
 
-        {/* Product Table */}
         <ProductTable products={filteredProducts} />
       </section>
 
@@ -493,13 +478,10 @@ function ProductStat({
   const styles = {
     purple:
       "bg-violet-50 text-violet-600 dark:bg-violet-500/10 dark:text-violet-300",
-
     green:
       "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300",
-
     orange:
       "bg-orange-50 text-orange-600 dark:bg-orange-500/10 dark:text-orange-300",
-
     red: "bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-300",
   };
 
@@ -513,7 +495,6 @@ function ProductStat({
 
       <div className="min-w-0">
         <div className="text-sm text-[var(--muted)]">{label}</div>
-
         <div className="mt-0.5 text-2xl font-bold tracking-tight">
           {value.toLocaleString()}
         </div>

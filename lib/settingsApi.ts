@@ -3,24 +3,17 @@ const API_BASE_URL =
 
 export type AppSettings = {
   id: number;
-
-  // Company profile
   companyName: string;
   registrationNumber: string;
-
-  // Business address
   address: string;
   city: string;
   province: string;
   postalCode: string;
   country: string;
-
-  // Contact details
   email: string;
   phone: string;
   alternativePhone: string;
   website: string;
-
   updatedAt: string;
 };
 
@@ -38,10 +31,41 @@ export type UpdateSettingsPayload = {
   website: string;
 };
 
+type ApiError = {
+  message?: string;
+  title?: string;
+};
+
+function getAuthHeaders(): HeadersInit {
+  const token = sessionStorage.getItem("stockflow_access_token");
+
+  if (!token) {
+    throw new Error("Please log in to access system settings.");
+  }
+
+  return {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${token}`,
+  };
+}
+
 async function handleResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
-    const message = await response.text();
-    throw new Error(message || "Failed to communicate with the API.");
+    let errorMessage = "Failed to communicate with the API.";
+
+    try {
+      const error: ApiError = await response.json();
+      errorMessage = error.message || error.title || errorMessage;
+    } catch {
+      const message = await response.text().catch(() => "");
+      if (message) errorMessage = message;
+    }
+
+    throw new Error(errorMessage);
+  }
+
+  if (response.status === 204) {
+    return undefined as T;
   }
 
   return response.json() as Promise<T>;
@@ -49,6 +73,8 @@ async function handleResponse<T>(response: Response): Promise<T> {
 
 export async function getSettings(): Promise<AppSettings> {
   const response = await fetch(`${API_BASE_URL}/settings`, {
+    method: "GET",
+    headers: getAuthHeaders(),
     cache: "no-store",
   });
 
@@ -60,9 +86,7 @@ export async function updateSettings(
 ): Promise<AppSettings> {
   const response = await fetch(`${API_BASE_URL}/settings`, {
     method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers: getAuthHeaders(),
     body: JSON.stringify(payload),
   });
 
