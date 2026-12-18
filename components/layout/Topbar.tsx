@@ -5,12 +5,12 @@ import {
   Bell,
   ChevronDown,
   Command,
+  LogIn,
   LogOut,
   Menu,
   Moon,
   Search,
   Settings,
-  ShieldCheck,
   Sun,
   UserRound,
   X,
@@ -29,6 +29,12 @@ type Profile = {
   createdAt: string;
 };
 
+type SearchItem = {
+  label: string;
+  description: string;
+  path: string;
+};
+
 export default function Topbar({
   onMenu,
   onTheme,
@@ -39,20 +45,32 @@ export default function Topbar({
   dark: boolean;
 }) {
   const router = useRouter();
+  const searchRef = useRef<HTMLInputElement>(null);
 
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [isDemo, setIsDemo] = useState(false);
+  const [profileChecked, setProfileChecked] = useState(false);
 
-  const searchRef = useRef<HTMLInputElement>(null);
-
+  // Load authenticated account or public demo identity.
   useEffect(() => {
+    let cancelled = false;
+
     const fetchProfile = async () => {
       const token = sessionStorage.getItem("stockflow_access_token");
 
-      if (!token) return;
+      if (!token) {
+        if (!cancelled) {
+          setProfile(null);
+          setIsDemo(true);
+          setProfileChecked(true);
+        }
+        return;
+      }
 
       try {
         const response = await fetch(`${API_URL}/Auth/me`, {
@@ -64,21 +82,39 @@ export default function Topbar({
         if (!response.ok) {
           if (response.status === 401) {
             sessionStorage.removeItem("stockflow_access_token");
-            router.replace("/login");
+
+            if (!cancelled) {
+              setProfile(null);
+              setIsDemo(true);
+              router.replace("/login");
+            }
           }
           return;
         }
 
         const data: Profile = await response.json();
-        setProfile(data);
+
+        if (!cancelled) {
+          setProfile(data);
+          setIsDemo(false);
+        }
       } catch (error) {
         console.error("Unable to load account profile:", error);
+      } finally {
+        if (!cancelled) {
+          setProfileChecked(true);
+        }
       }
     };
 
     fetchProfile();
+
+    return () => {
+      cancelled = true;
+    };
   }, [router]);
 
+  // Keyboard shortcuts.
   useEffect(() => {
     function handleShortcut(event: KeyboardEvent) {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
@@ -100,53 +136,77 @@ export default function Topbar({
     return () => window.removeEventListener("keydown", handleShortcut);
   }, []);
 
+  // Focus search input.
   useEffect(() => {
     if (searchOpen) {
       searchRef.current?.focus();
     }
   }, [searchOpen]);
 
-  const initials = profile?.fullName
-    ? profile.fullName
-        .split(" ")
-        .filter(Boolean)
-        .map((part) => part[0])
-        .join("")
-        .slice(0, 2)
-        .toUpperCase()
-    : "U";
+  const initials = isDemo
+    ? "D"
+    : profile?.fullName
+      ? profile.fullName
+          .split(" ")
+          .filter(Boolean)
+          .map((part) => part[0])
+          .join("")
+          .slice(0, 2)
+          .toUpperCase()
+      : "U";
 
-  const roleLabel =
-    profile?.role === "Administrator" ? "Administrator" : "Staff Member";
+  const roleLabel = isDemo
+    ? "Read-only Demo"
+    : profile?.role === "Administrator"
+      ? "Administrator"
+      : "Staff Member";
 
-  const accountRoleLabel =
-    profile?.role === "Administrator"
+  const accountRoleLabel = isDemo
+    ? "Read-only Demo"
+    : profile?.role === "Administrator"
       ? "Company Administrator"
       : "Staff Member";
 
-  const searchItems = [
-    { label: "Dashboard", description: "Overview and statistics", path: "/" },
+  // Public visitors only see public navigation pages.
+  const searchItems: SearchItem[] = [
+    {
+      label: "Dashboard",
+      description: "Overview and statistics",
+      path: "/",
+    },
     {
       label: "Products",
-      description: "Manage inventory products",
+      description: "Browse inventory products",
       path: "/products",
     },
     {
       label: "Categories",
-      description: "Manage product categories",
+      description: "Browse product categories",
       path: "/categories",
     },
-    { label: "Orders", description: "View and manage orders", path: "/orders" },
-    { label: "Suppliers", description: "Manage suppliers", path: "/suppliers" },
-    { label: "Customers", description: "Manage customers", path: "/customers" },
+    {
+      label: "Orders",
+      description: "View orders",
+      path: "/orders",
+    },
+    {
+      label: "Suppliers",
+      description: "View suppliers",
+      path: "/suppliers",
+    },
+    {
+      label: "Customers",
+      description: "View customers",
+      path: "/customers",
+    },
     {
       label: "Warehouses",
-      description: "Manage warehouse locations",
+      description: "View warehouse locations",
       path: "/warehouses",
     },
     {
       label: "Stock Transactions",
-      description: "Track stock movements",
+      description: "View stock movements",
       path: "/stock-transactions",
     },
     {
@@ -154,18 +214,22 @@ export default function Topbar({
       description: "View inventory reports",
       path: "/reports",
     },
-    {
-      label: "Settings",
-      description: "Configure your company",
-      path: "/settings",
-    },
-    {
-      label: "My Profile",
-      description: "View your personal account details",
-      path: "/profile",
-    },
-    ...(profile?.role === "Administrator"
+    ...(profile && !isDemo
       ? [
+          {
+            label: "My Profile",
+            description: "View your personal account details",
+            path: "/profile",
+          },
+        ]
+      : []),
+    ...(profile?.role === "Administrator" && !isDemo
+      ? [
+          {
+            label: "Settings",
+            description: "Configure your company",
+            path: "/settings",
+          },
           {
             label: "Users",
             description: "Manage system users and permissions",
@@ -195,8 +259,11 @@ export default function Topbar({
     if (!confirmed) return;
 
     sessionStorage.removeItem("stockflow_access_token");
+    setProfile(null);
+    setIsDemo(true);
     setAccountOpen(false);
-    router.replace("/login");
+
+    router.replace("/");
     router.refresh();
   }
 
@@ -281,7 +348,7 @@ export default function Topbar({
                         Inventory overview
                       </span>
                       <span className="mt-1 block text-xs text-[var(--muted)]">
-                        Review your current product stock levels.
+                        Review current product stock levels.
                       </span>
                     </span>
                   </button>
@@ -311,7 +378,7 @@ export default function Topbar({
                         Inventory reports
                       </span>
                       <span className="mt-1 block text-xs text-[var(--muted)]">
-                        View your latest inventory summary.
+                        View the inventory summary.
                       </span>
                     </span>
                   </button>
@@ -343,10 +410,12 @@ export default function Topbar({
 
               <div className="hidden lg:block">
                 <div className="text-sm font-semibold text-[var(--text)]">
-                  {profile?.fullName || "Loading account..."}
+                  {isDemo
+                    ? "Developer"
+                    : profile?.fullName || "Loading account..."}
                 </div>
                 <div className="text-[11px] text-[var(--muted)]">
-                  {profile ? roleLabel : "StockFlow User"}
+                  {profileChecked ? roleLabel : "Loading..."}
                 </div>
               </div>
 
@@ -365,49 +434,70 @@ export default function Topbar({
                     <div className="grid h-10 w-10 place-items-center rounded-full bg-blue-100 font-bold text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
                       {initials}
                     </div>
+
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold">
-                        {profile?.fullName || "Loading account..."}
+                        {isDemo
+                          ? "Developer"
+                          : profile?.fullName || "Loading account..."}
                       </p>
+
                       <p className="truncate text-xs text-[var(--muted)]">
-                        {profile?.email || ""}
+                        {isDemo ? "Public Demo Access" : profile?.email || ""}
                       </p>
+
                       <p className="text-xs text-[var(--muted)]">
-                        {profile ? accountRoleLabel : ""}
+                        {profileChecked ? accountRoleLabel : "Loading..."}
                       </p>
                     </div>
                   </div>
                 </div>
 
-                <div className="p-2">
-                  <button
-                    onClick={() => navigateTo("/profile")}
-                    className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[var(--text)] hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-500/10 dark:hover:text-blue-300"
-                  >
-                    <UserRound size={17} />
-                    My Profile
-                  </button>
+                {isDemo ? (
+                  <div className="p-2">
+                    <button
+                      onClick={() => navigateTo("/login")}
+                      className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[var(--text)] hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-500/10 dark:hover:text-blue-300"
+                    >
+                      <LogIn size={17} />
+                      Log In
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <div className="p-2">
+                      <button
+                        onClick={() => navigateTo("/profile")}
+                        className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[var(--text)] hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-500/10 dark:hover:text-blue-300"
+                      >
+                        <UserRound size={17} />
+                        My Profile
+                      </button>
 
-                  <button
-                    onClick={() => navigateTo("/settings")}
-                    className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[var(--text)] hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-500/10 dark:hover:text-blue-300"
-                  >
-                    <Settings size={17} />
-                    Account & Settings
-                  </button>
+                      {profile?.role === "Administrator" && (
+                        <button
+                          onClick={() => navigateTo("/settings")}
+                          className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[var(--text)] hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-500/10 dark:hover:text-blue-300"
+                        >
+                          <Settings size={17} />
+                          Account & Settings
+                        </button>
+                      )}
 
-                  <div className="my-2 border-t border-[var(--border)]" />
-                </div>
+                      <div className="my-2 border-t border-[var(--border)]" />
+                    </div>
 
-                <div className="border-t border-[var(--border)] p-2">
-                  <button
-                    onClick={handleSignOut}
-                    className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-red-600 transition hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10"
-                  >
-                    <LogOut size={17} />
-                    Sign Out
-                  </button>
-                </div>
+                    <div className="border-t border-[var(--border)] p-2">
+                      <button
+                        onClick={handleSignOut}
+                        className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-red-600 transition hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10"
+                      >
+                        <LogOut size={17} />
+                        Sign Out
+                      </button>
+                    </div>
+                  </>
+                )}
 
                 <div className="border-t border-[var(--border)] px-4 py-3">
                   <p className="text-[11px] text-[var(--muted)]">
@@ -433,6 +523,7 @@ export default function Topbar({
           <div className="w-full max-w-xl overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-2xl">
             <div className="flex items-center gap-3 border-b border-[var(--border)] px-4">
               <Search size={20} className="shrink-0 text-blue-600" />
+
               <input
                 ref={searchRef}
                 value={searchQuery}
@@ -440,6 +531,7 @@ export default function Topbar({
                 placeholder="Search dashboard pages..."
                 className="h-14 min-w-0 flex-1 bg-transparent text-sm text-[var(--text)] outline-none placeholder:text-[var(--muted)]"
               />
+
               <button
                 onClick={() => setSearchOpen(false)}
                 className="rounded-lg p-1.5 text-[var(--muted)] hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-500/10"
@@ -460,6 +552,7 @@ export default function Topbar({
                     <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
                       <Command size={17} />
                     </div>
+
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium text-[var(--text)]">
                         {item.label}
@@ -468,6 +561,7 @@ export default function Topbar({
                         {item.description}
                       </p>
                     </div>
+
                     <span className="text-xs text-[var(--muted)]">Open ↵</span>
                   </button>
                 ))
@@ -479,7 +573,7 @@ export default function Topbar({
                   />
                   <p className="text-sm font-medium">No matching pages found</p>
                   <p className="mt-1 text-xs text-[var(--muted)]">
-                    Try searching for products, orders, or settings.
+                    Try searching for products, orders, or reports.
                   </p>
                 </div>
               )}

@@ -20,42 +20,64 @@ export default function DashboardShell({
 
   const isLoginPage = pathname === "/login";
 
-  // Load saved theme
+  const isAdminPage =
+    pathname === "/users" ||
+    pathname.startsWith("/users/") ||
+    pathname === "/settings" ||
+    pathname.startsWith("/settings/");
+
   useEffect(() => {
     const saved = localStorage.getItem("stockflow-theme");
     setDark(saved === "dark");
   }, []);
 
-  // Apply and save theme
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
-
     localStorage.setItem("stockflow-theme", dark ? "dark" : "light");
   }, [dark]);
 
-  // Check authentication on protected pages
   useEffect(() => {
+    setAuthChecked(false);
+
     if (isLoginPage) {
+      setAuthChecked(true);
+      return;
+    }
+
+    // Public pages do not require authentication.
+    if (!isAdminPage) {
       setAuthChecked(true);
       return;
     }
 
     const token = sessionStorage.getItem("stockflow_access_token");
 
+    // Restricted pages require login.
     if (!token) {
       router.replace("/login");
       return;
     }
 
-    setAuthChecked(true);
-  }, [isLoginPage, pathname, router]);
+    // Only Administrators can access Users and Settings.
+    try {
+      const payload = JSON.parse(atob(token.split(".")[1]));
 
-  // Login page: render without dashboard layout
+      if (payload.role !== "Administrator") {
+        router.replace("/");
+        return;
+      }
+
+      setAuthChecked(true);
+    } catch {
+      sessionStorage.removeItem("stockflow_access_token");
+      router.replace("/login");
+    }
+  }, [isLoginPage, isAdminPage, pathname, router]);
+
   if (isLoginPage) {
     return <>{children}</>;
   }
 
-  // Avoid displaying dashboard before checking the session
   if (!authChecked) {
     return null;
   }

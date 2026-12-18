@@ -1,7 +1,5 @@
 "use client";
 
-"use client";
-
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -180,7 +178,11 @@ export default function Sidebar({
           {renderSection("INVENTORY", inventoryNav)}
           {renderSection(
             "SYSTEM",
-            systemNav.filter((item) => item.href !== "/users" || isAdmin),
+            systemNav.filter(
+              (item) =>
+                (item.href !== "/users" && item.href !== "/settings") ||
+                isAdmin,
+            ),
           )}
         </nav>
       </aside>
