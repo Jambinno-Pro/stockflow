@@ -59,7 +59,7 @@ export default function Sidebar({
               "group relative flex h-11 w-full items-center rounded-xl",
               collapsed ? "justify-center px-0" : "gap-3 px-3",
               "text-sm transition-all duration-200",
-              "focus:outline-none focus:ring-2 focus:ring-violet-500/40",
+              "focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-violet-500/40",
               active
                 ? "bg-violet-50 font-semibold text-violet-700 dark:bg-violet-500/10 dark:text-violet-300"
                 : "text-[var(--muted)] hover:bg-gray-50 hover:text-[var(--text)] dark:hover:bg-white/5",
