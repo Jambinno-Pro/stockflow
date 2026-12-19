@@ -13,11 +13,8 @@ export type OrderItem = {
 export type Order = {
   id: number;
   orderNumber: string;
-
-  // Customer relationship
   customerId: number | null;
   customerName: string;
-
   orderDate: string;
   status: string;
   totalAmount: number;
@@ -44,6 +41,22 @@ export type UpdateOrderStatusPayload = {
 type ApiError = {
   message?: string;
 };
+
+function getAuthHeaders(): HeadersInit {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+
+  if (typeof window !== "undefined") {
+    const token = sessionStorage.getItem("stockflow_access_token");
+
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+  }
+
+  return headers;
+}
 
 async function handleResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
@@ -96,9 +109,7 @@ export async function getOrder(id: number): Promise<Order> {
 export async function createOrder(data: CreateOrderPayload): Promise<Order> {
   const response = await fetch(`${API_URL}/orders`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers: getAuthHeaders(),
     body: JSON.stringify(data),
   });
 
@@ -111,9 +122,7 @@ export async function updateOrderStatus(
 ): Promise<void> {
   const response = await fetch(`${API_URL}/orders/${id}/status`, {
     method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers: getAuthHeaders(),
     body: JSON.stringify(data),
   });
 

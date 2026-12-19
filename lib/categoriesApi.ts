@@ -22,6 +22,18 @@ type ApiError = {
   message?: string;
 };
 
+function getAuthHeaders(): HeadersInit {
+  const token =
+    typeof window !== "undefined"
+      ? sessionStorage.getItem("stockflow_access_token")
+      : null;
+
+  return {
+    "Content-Type": "application/json",
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
+
 async function handleResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
     let errorMessage = "Something went wrong.";
@@ -78,9 +90,7 @@ export async function createCategory(
 ): Promise<Category> {
   const response = await fetch(`${API_URL}/categories`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers: getAuthHeaders(),
     body: JSON.stringify(data),
   });
 
@@ -94,9 +104,7 @@ export async function updateCategory(
 ): Promise<void> {
   const response = await fetch(`${API_URL}/categories/${id}`, {
     method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers: getAuthHeaders(),
     body: JSON.stringify(data),
   });
 
@@ -107,9 +115,7 @@ export async function updateCategory(
 export async function deleteCategory(id: number): Promise<void> {
   const response = await fetch(`${API_URL}/categories/${id}`, {
     method: "DELETE",
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers: getAuthHeaders(),
   });
 
   await handleResponse<void>(response);

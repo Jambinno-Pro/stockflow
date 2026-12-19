@@ -21,7 +21,6 @@ export default function Sidebar({
   onToggleCollapse,
 }: SidebarProps) {
   const pathname = usePathname();
-
   const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
@@ -43,7 +42,7 @@ export default function Sidebar({
   };
 
   const renderNavItems = (items: typeof mainNav) => (
-    <div className="space-y-1">
+    <div className="space-y-1.5">
       {items.map(({ label, icon: Icon, href }) => {
         const active = isActive(href);
 
@@ -56,18 +55,18 @@ export default function Sidebar({
             aria-current={active ? "page" : undefined}
             title={collapsed ? label : undefined}
             className={[
-              "group relative flex h-11 w-full items-center rounded-xl",
-              collapsed ? "justify-center px-0" : "gap-3 px-3",
+              "group relative flex h-12 w-full items-center rounded-xl",
+              collapsed ? "justify-center px-0" : "gap-3 px-4",
               "text-sm transition-all duration-200",
-              "focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-violet-500/40",
+              "focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/60",
               active
-                ? "bg-violet-50 font-semibold text-violet-700 dark:bg-violet-500/10 dark:text-violet-300"
-                : "text-[var(--muted)] hover:bg-gray-50 hover:text-[var(--text)] dark:hover:bg-white/5",
+                ? "!bg-white !text-[#7655d9] font-semibold shadow-sm"
+                : "!text-white/85 hover:!bg-[#7655d9] hover:!text-white",
             ].join(" ")}
           >
             <Icon
               size={20}
-              strokeWidth={active ? 2.2 : 1.9}
+              strokeWidth={active ? 2.3 : 1.9}
               className="shrink-0"
             />
 
@@ -87,7 +86,7 @@ export default function Sidebar({
   const renderSection = (title: string, items: typeof mainNav) => (
     <div>
       {!collapsed && (
-        <div className="mb-2 px-3 text-[10px] font-bold tracking-[0.18em] text-[var(--muted)]">
+        <div className="mb-3 px-4 text-[10px] font-bold tracking-[0.18em] text-white/55">
           {title}
         </div>
       )}
@@ -98,7 +97,6 @@ export default function Sidebar({
 
   return (
     <>
-      {/* Mobile overlay */}
       <div
         aria-hidden="true"
         onClick={onClose}
@@ -109,71 +107,68 @@ export default function Sidebar({
         ].join(" ")}
       />
 
-      {/* Sidebar */}
       <aside
         aria-label="Main navigation"
         className={[
           "fixed inset-y-0 left-0 z-50 flex flex-col",
-          collapsed ? "w-[90px]" : "w-[278px]",
-          "border-r border-[var(--border)] bg-[var(--sidebar)]",
-          "px-3 py-5",
+          collapsed ? "w-[90px]" : "w-[260px]",
+          "bg-[var(--sidebar)] px-4 py-6 text-white",
           "transition-[width,transform] duration-300 ease-in-out",
-          "md:translate-x-0",
+          "md:relative md:inset-auto md:z-auto md:h-auto md:min-h-full md:shrink-0 md:translate-x-0",
           open ? "translate-x-0" : "-translate-x-full",
         ].join(" ")}
       >
-        {/* Brand and toggle */}
         <div
           className={[
-            "mb-8 flex items-center",
+            "mb-10 flex min-h-[52px] items-center",
             collapsed ? "justify-center" : "justify-between px-1",
           ].join(" ")}
         >
-          <button
-            type="button"
-            onClick={onToggleCollapse}
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-violet-600 text-white shadow-sm transition hover:bg-violet-700"
-          >
-            <Boxes size={23} strokeWidth={2} />
-          </button>
+          <div className="flex min-w-0 items-center gap-3">
+            <button
+              type="button"
+              onClick={onToggleCollapse}
+              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/15 text-white transition hover:bg-white/25"
+            >
+              <Boxes size={24} strokeWidth={2} />
+            </button>
 
-          {!collapsed && (
-            <>
-              <div className="ml-3 min-w-0 flex-1">
-                <div className="truncate font-bold tracking-tight text-[var(--text)]">
+            {!collapsed && (
+              <div className="min-w-0">
+                <div className="truncate text-lg font-bold tracking-tight text-white">
                   StockFlow
                 </div>
-                <div className="truncate text-xs text-[var(--muted)]">
+                <div className="truncate text-xs text-white/65">
                   Inventory System
                 </div>
               </div>
+            )}
+          </div>
 
-              <button
-                type="button"
-                onClick={onToggleCollapse}
-                aria-label="Collapse sidebar"
-                className="hidden rounded-lg p-2 text-[var(--muted)] hover:bg-gray-100 dark:hover:bg-white/5 md:block"
-              >
-                <ChevronLeft size={18} />
-              </button>
-            </>
+          {!collapsed && (
+            <button
+              type="button"
+              onClick={onToggleCollapse}
+              aria-label="Collapse sidebar"
+              className="hidden rounded-lg p-2 text-white/70 transition hover:bg-white/10 hover:text-white md:block"
+            >
+              <ChevronLeft size={19} />
+            </button>
           )}
 
-          {/* Mobile close button */}
           <button
             type="button"
             onClick={onClose}
             aria-label="Close navigation"
-            className="absolute right-2 top-2 rounded-lg p-2 text-[var(--muted)] hover:bg-gray-100 dark:hover:bg-white/5 md:hidden"
+            className="absolute right-2 top-2 rounded-lg p-2 text-white/80 transition hover:bg-white/10 md:hidden"
           >
             <X size={18} />
           </button>
         </div>
 
-        {/* Navigation */}
-        <nav className="scrollbar flex-1 space-y-7 overflow-y-auto overflow-x-hidden [scrollbar-width:none] hover:[scrollbar-width:thin] [&::-webkit-scrollbar]:w-0 hover:[&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-transparent hover:[&::-webkit-scrollbar-thumb]:bg-gray-400/60">
+        <nav className="scrollbar flex-1 space-y-8 overflow-y-auto overflow-x-hidden [scrollbar-width:none] hover:[scrollbar-width:thin] [&::-webkit-scrollbar]:w-0 hover:[&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-white/20">
           {renderSection("MAIN", mainNav)}
           {renderSection("INVENTORY", inventoryNav)}
           {renderSection(

@@ -1,9 +1,8 @@
 "use client";
 
-import { ChevronDown, ChevronUp } from "lucide-react";
-import { useState } from "react";
+import { ChevronDown, ChevronUp, PackageOpen } from "lucide-react";
+import { Fragment, useState } from "react";
 import type { Order } from "@/lib/ordersApi";
-import React from "react";
 
 interface OrderTableProps {
   orders: Order[];
@@ -28,15 +27,15 @@ function formatCurrency(amount: number) {
 function getStatusClasses(status: string) {
   switch (status) {
     case "CONFIRMED":
-      return "bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-300";
+      return "bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-600/10 dark:bg-blue-500/10 dark:text-blue-300";
     case "PROCESSING":
-      return "bg-violet-50 text-violet-700 dark:bg-violet-500/10 dark:text-violet-300";
+      return "bg-violet-50 text-violet-700 ring-1 ring-inset ring-violet-600/10 dark:bg-violet-500/10 dark:text-violet-300";
     case "COMPLETED":
-      return "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300";
+      return "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/10 dark:bg-emerald-500/10 dark:text-emerald-300";
     case "CANCELLED":
-      return "bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300";
+      return "bg-red-50 text-red-700 ring-1 ring-inset ring-red-600/10 dark:bg-red-500/10 dark:text-red-300";
     default:
-      return "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300";
+      return "bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/10 dark:bg-amber-500/10 dark:text-amber-300";
   }
 }
 
@@ -51,7 +50,7 @@ export default function OrderTable({
   };
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
+    <div className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-sm">
       <div className="overflow-x-auto">
         <table className="w-full min-w-[1000px] table-fixed text-left text-sm">
           <colgroup>
@@ -65,14 +64,26 @@ export default function OrderTable({
           </colgroup>
 
           <thead>
-            <tr className="border-b border-[var(--border)] text-xs text-[var(--muted)]">
-              <th className="px-3 py-3"></th>
-              <th className="px-4 py-3 font-medium">Order</th>
-              <th className="px-4 py-3 font-medium">Customer</th>
-              <th className="px-4 py-3 font-medium">Date</th>
-              <th className="px-4 py-3 text-center font-medium">Items</th>
-              <th className="px-4 py-3 text-right font-medium">Total</th>
-              <th className="px-4 py-3 text-center font-medium">Status</th>
+            <tr className="border-b border-[var(--border)] bg-[var(--background)]">
+              <th className="px-3 py-4" />
+              <th className="px-4 py-4 text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
+                Order
+              </th>
+              <th className="px-4 py-4 text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
+                Customer
+              </th>
+              <th className="px-4 py-4 text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
+                Date
+              </th>
+              <th className="px-4 py-4 text-center text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
+                Items
+              </th>
+              <th className="px-4 py-4 text-right text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
+                Total
+              </th>
+              <th className="px-4 py-4 text-center text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
+                Status
+              </th>
             </tr>
           </thead>
 
@@ -81,8 +92,8 @@ export default function OrderTable({
               const expanded = expandedOrderId === order.id;
 
               return (
-                <React.Fragment key={order.id}>
-                  <tr className="border-b border-[var(--border)]">
+                <Fragment key={order.id}>
+                  <tr className="border-b border-[var(--border)] transition-colors hover:bg-[var(--accent-light)]/40">
                     <td className="px-3 py-4">
                       <button
                         type="button"
@@ -90,7 +101,8 @@ export default function OrderTable({
                         aria-label={
                           expanded ? "Collapse order" : "Expand order"
                         }
-                        className="text-[var(--muted)] hover:text-[var(--text)]"
+                        aria-expanded={expanded}
+                        className="grid h-8 w-8 place-items-center rounded-lg text-[var(--muted)] transition hover:bg-[var(--accent-light)] hover:text-[var(--accent)]"
                       >
                         {expanded ? (
                           <ChevronUp size={17} />
@@ -100,11 +112,11 @@ export default function OrderTable({
                       </button>
                     </td>
 
-                    <td className="break-words px-4 py-4 font-medium">
+                    <td className="break-words px-4 py-4 font-semibold text-[var(--accent)]">
                       {order.orderNumber}
                     </td>
 
-                    <td className="break-words px-4 py-4">
+                    <td className="break-words px-4 py-4 font-medium text-[var(--text)]">
                       {order.customerName}
                     </td>
 
@@ -113,10 +125,12 @@ export default function OrderTable({
                     </td>
 
                     <td className="px-4 py-4 text-center">
-                      {order.items.length}
+                      <span className="inline-flex min-w-8 items-center justify-center rounded-lg bg-[var(--accent-light)] px-2 py-1 text-xs font-semibold text-[var(--accent)]">
+                        {order.items.length}
+                      </span>
                     </td>
 
-                    <td className="whitespace-nowrap px-4 py-4 text-right font-medium">
+                    <td className="whitespace-nowrap px-4 py-4 text-right font-semibold text-[var(--text)]">
                       {formatCurrency(order.totalAmount)}
                     </td>
 
@@ -126,10 +140,10 @@ export default function OrderTable({
                         onChange={(event) =>
                           onStatusChange(order.id, event.target.value)
                         }
+                        aria-label={`Status for order ${order.orderNumber}`}
                         className={[
-                          "max-w-full rounded-full border-0 px-3 py-1.5",
-                          "text-xs font-semibold outline-none",
-                          "cursor-pointer",
+                          "max-w-full cursor-pointer appearance-none rounded-full border-0 px-3 py-1.5",
+                          "text-xs font-semibold outline-none transition focus:ring-2 focus:ring-[var(--accent)]/20",
                           getStatusClasses(order.status),
                         ].join(" ")}
                       >
@@ -146,82 +160,99 @@ export default function OrderTable({
                     <tr className="border-b border-[var(--border)]">
                       <td
                         colSpan={7}
-                        className="bg-gray-50/60 px-8 py-4 dark:bg-white/[0.02]"
+                        className="bg-[var(--background)] px-6 py-5 md:px-8"
                       >
-                        <div className="mb-3 flex items-center justify-between gap-4">
-                          <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
-                            Order Items
-                          </h3>
+                        <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                          <div className="flex items-center gap-2">
+                            <PackageOpen
+                              size={17}
+                              className="text-[var(--accent)]"
+                            />
+                            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text)]">
+                              Order Items
+                            </h3>
+                          </div>
 
                           {order.notes && (
-                            <span className="text-xs text-[var(--muted)]">
+                            <p className="max-w-lg text-xs leading-relaxed text-[var(--muted)]">
                               {order.notes}
-                            </span>
+                            </p>
                           )}
                         </div>
 
-                        <div className="overflow-hidden rounded-xl border border-[var(--border)]">
-                          <table className="w-full text-sm">
-                            <thead>
-                              <tr className="border-b border-[var(--border)] text-xs text-[var(--muted)]">
-                                <th className="px-4 py-2 text-left font-medium">
-                                  Product
-                                </th>
-                                <th className="px-4 py-2 text-left font-medium">
-                                  SKU
-                                </th>
-                                <th className="px-4 py-2 text-right font-medium">
-                                  Quantity
-                                </th>
-                                <th className="px-4 py-2 text-right font-medium">
-                                  Unit Price
-                                </th>
-                                <th className="px-4 py-2 text-right font-medium">
-                                  Line Total
-                                </th>
-                              </tr>
-                            </thead>
-
-                            <tbody>
-                              {order.items.map((item) => (
-                                <tr
-                                  key={item.id}
-                                  className="border-b border-[var(--border)] last:border-b-0"
-                                >
-                                  <td className="px-4 py-3 font-medium">
-                                    {item.product}
-                                  </td>
-                                  <td className="px-4 py-3 text-[var(--muted)]">
-                                    {item.sku}
-                                  </td>
-                                  <td className="px-4 py-3 text-right">
-                                    {item.quantity}
-                                  </td>
-                                  <td className="px-4 py-3 text-right">
-                                    {formatCurrency(item.unitPrice)}
-                                  </td>
-                                  <td className="px-4 py-3 text-right font-medium">
-                                    {formatCurrency(item.lineTotal)}
-                                  </td>
+                        <div className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+                          <div className="overflow-x-auto">
+                            <table className="w-full min-w-[650px] text-sm">
+                              <thead>
+                                <tr className="border-b border-[var(--border)] bg-[var(--background)]">
+                                  <th className="px-4 py-3 text-left text-xs font-semibold text-[var(--muted)]">
+                                    Product
+                                  </th>
+                                  <th className="px-4 py-3 text-left text-xs font-semibold text-[var(--muted)]">
+                                    SKU
+                                  </th>
+                                  <th className="px-4 py-3 text-right text-xs font-semibold text-[var(--muted)]">
+                                    Quantity
+                                  </th>
+                                  <th className="px-4 py-3 text-right text-xs font-semibold text-[var(--muted)]">
+                                    Unit Price
+                                  </th>
+                                  <th className="px-4 py-3 text-right text-xs font-semibold text-[var(--muted)]">
+                                    Line Total
+                                  </th>
                                 </tr>
-                              ))}
-                            </tbody>
-                          </table>
+                              </thead>
+
+                              <tbody>
+                                {order.items.map((item) => (
+                                  <tr
+                                    key={item.id}
+                                    className="border-b border-[var(--border)] last:border-b-0"
+                                  >
+                                    <td className="px-4 py-3 font-medium text-[var(--text)]">
+                                      {item.product}
+                                    </td>
+                                    <td className="px-4 py-3 text-[var(--muted)]">
+                                      {item.sku}
+                                    </td>
+                                    <td className="px-4 py-3 text-right text-[var(--text)]">
+                                      {item.quantity}
+                                    </td>
+                                    <td className="px-4 py-3 text-right text-[var(--text)]">
+                                      {formatCurrency(item.unitPrice)}
+                                    </td>
+                                    <td className="px-4 py-3 text-right font-semibold text-[var(--text)]">
+                                      {formatCurrency(item.lineTotal)}
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
                         </div>
                       </td>
                     </tr>
                   )}
-                </React.Fragment>
+                </Fragment>
               );
             })}
 
             {orders.length === 0 && (
               <tr>
-                <td
-                  colSpan={7}
-                  className="px-4 py-12 text-center text-sm text-[var(--muted)]"
-                >
-                  No orders found.
+                <td colSpan={7} className="px-4 py-16 text-center">
+                  <div className="mx-auto flex max-w-xs flex-col items-center">
+                    <div className="mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-[var(--accent-light)] text-[var(--accent)]">
+                      <PackageOpen size={23} />
+                    </div>
+
+                    <p className="text-sm font-semibold text-[var(--text)]">
+                      No orders found
+                    </p>
+
+                    <p className="mt-1 text-xs text-[var(--muted)]">
+                      Orders will appear here once they have been created.
+                    </p>
+                  </div>
                 </td>
               </tr>
             )}

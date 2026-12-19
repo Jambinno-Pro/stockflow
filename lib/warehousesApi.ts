@@ -27,22 +27,55 @@ export type UpdateWarehousePayload = {
   country: string;
 };
 
-type ApiError = {
-  message?: string;
-};
+function getAccessToken(): string | null {
+  if (typeof window === "undefined") {
+    return null;
+  }
+
+  return sessionStorage.getItem("stockflow_access_token");
+}
+
+async function apiFetch(
+  path: string,
+  options: RequestInit = {},
+): Promise<Response> {
+  const token = getAccessToken();
+
+  const headers = new Headers(options.headers);
+
+  headers.set("Accept", "application/json");
+
+  if (options.body) {
+    headers.set("Content-Type", "application/json");
+  }
+
+  if (token) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+
+  return fetch(`${API_URL}${path}`, {
+    ...options,
+    headers,
+    cache: "no-store",
+  });
+}
 
 async function handleResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
-    let errorMessage = "Something went wrong.";
+    let errorMessage = `Request failed: ${response.status} ${response.statusText}`;
 
     try {
-      const error: ApiError = await response.json();
+      const error = await response.json();
 
-      if (error.message) {
-        errorMessage = error.message;
-      }
+      errorMessage =
+        error.message ||
+        error.detail ||
+        error.title ||
+        (error.errors
+          ? Object.values(error.errors).flat().join(" ")
+          : errorMessage);
     } catch {
-      // Ignore JSON parsing errors
+      // Keep the default HTTP error message.
     }
 
     throw new Error(errorMessage);
@@ -56,25 +89,13 @@ async function handleResponse<T>(response: Response): Promise<T> {
 }
 
 export async function getWarehouses(): Promise<Warehouse[]> {
-  const response = await fetch(`${API_URL}/warehouses`, {
-    method: "GET",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    cache: "no-store",
-  });
+  const response = await apiFetch("/warehouses");
 
   return handleResponse<Warehouse[]>(response);
 }
 
 export async function getWarehouse(id: number): Promise<Warehouse> {
-  const response = await fetch(`${API_URL}/warehouses/${id}`, {
-    method: "GET",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    cache: "no-store",
-  });
+  const response = await apiFetch(`/warehouses/${id}`);
 
   return handleResponse<Warehouse>(response);
 }
@@ -82,11 +103,8 @@ export async function getWarehouse(id: number): Promise<Warehouse> {
 export async function createWarehouse(
   data: CreateWarehousePayload,
 ): Promise<Warehouse> {
-  const response = await fetch(`${API_URL}/warehouses`, {
+  const response = await apiFetch("/warehouses", {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
     body: JSON.stringify(data),
   });
 
@@ -97,11 +115,8 @@ export async function updateWarehouse(
   id: number,
   data: UpdateWarehousePayload,
 ): Promise<void> {
-  const response = await fetch(`${API_URL}/warehouses/${id}`, {
+  const response = await apiFetch(`/warehouses/${id}`, {
     method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-    },
     body: JSON.stringify(data),
   });
 
@@ -109,11 +124,8 @@ export async function updateWarehouse(
 }
 
 export async function deleteWarehouse(id: number): Promise<void> {
-  const response = await fetch(`${API_URL}/warehouses/${id}`, {
+  const response = await apiFetch(`/warehouses/${id}`, {
     method: "DELETE",
-    headers: {
-      "Content-Type": "application/json",
-    },
   });
 
   await handleResponse<void>(response);

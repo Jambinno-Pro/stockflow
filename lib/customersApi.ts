@@ -34,6 +34,18 @@ type ApiError = {
   message?: string;
 };
 
+function getAuthHeaders(): HeadersInit {
+  const token =
+    typeof window !== "undefined"
+      ? sessionStorage.getItem("stockflow_access_token")
+      : null;
+
+  return {
+    "Content-Type": "application/json",
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
+
 async function handleResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
     let errorMessage = "Something went wrong.";
@@ -87,9 +99,7 @@ export async function createCustomer(
 ): Promise<Customer> {
   const response = await fetch(`${API_URL}/customers`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers: getAuthHeaders(),
     body: JSON.stringify(data),
   });
 
@@ -102,9 +112,7 @@ export async function updateCustomer(
 ): Promise<void> {
   const response = await fetch(`${API_URL}/customers/${id}`, {
     method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers: getAuthHeaders(),
     body: JSON.stringify(data),
   });
 
@@ -114,9 +122,7 @@ export async function updateCustomer(
 export async function deleteCustomer(id: number): Promise<void> {
   const response = await fetch(`${API_URL}/customers/${id}`, {
     method: "DELETE",
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers: getAuthHeaders(),
   });
 
   await handleResponse<void>(response);

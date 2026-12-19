@@ -3,7 +3,12 @@
 import { useEffect, useState } from "react";
 import { X, Plus, Trash2 } from "lucide-react";
 
-import type { Order, CreateOrderPayload } from "@/lib/ordersApi";
+import {
+  createOrder,
+  type Order,
+  type CreateOrderPayload,
+} from "@/lib/ordersApi";
+
 import { getProducts, type ApiProduct } from "@/lib/productsApi";
 import { getCustomers, type Customer } from "@/lib/customersApi";
 
@@ -45,13 +50,14 @@ export default function OrderModal({
   useEffect(() => {
     if (!open) return;
 
+    let cancelled = false;
+
     const loadData = async () => {
+      setError("");
+      setLoadingCustomers(true);
+      setLoadingProducts(true);
+
       try {
-        setError("");
-
-        setLoadingCustomers(true);
-        setLoadingProducts(true);
-
         const [customersData, productsResponse] = await Promise.all([
           getCustomers(),
           getProducts({
@@ -62,19 +68,29 @@ export default function OrderModal({
           }),
         ]);
 
+        if (cancelled) return;
+
         setCustomers(customersData);
         setProducts(productsResponse.items);
       } catch (err) {
-        setError(
-          err instanceof Error ? err.message : "Failed to load order data.",
-        );
+        if (!cancelled) {
+          setError(
+            err instanceof Error ? err.message : "Failed to load order data.",
+          );
+        }
       } finally {
-        setLoadingCustomers(false);
-        setLoadingProducts(false);
+        if (!cancelled) {
+          setLoadingCustomers(false);
+          setLoadingProducts(false);
+        }
       }
     };
 
     loadData();
+
+    return () => {
+      cancelled = true;
+    };
   }, [open]);
 
   if (!open) return null;
@@ -110,18 +126,24 @@ export default function OrderModal({
     );
   };
 
+  const resetForm = () => {
+    setCustomerId(0);
+    setNotes("");
+    setItems([
+      {
+        productId: 0,
+        quantity: 1,
+      },
+    ]);
+    setError("");
+  };
+
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-
     setError("");
 
     if (customerId <= 0) {
       setError("Please select a customer.");
-      return;
-    }
-
-    if (items.length === 0) {
-      setError("Add at least one product.");
       return;
     }
 
@@ -154,49 +176,11 @@ export default function OrderModal({
     try {
       setSaving(true);
 
-      const response = await fetch(
-        `${
-          process.env.NEXT_PUBLIC_API_URL || "http://localhost:5250/api"
-        }/orders`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(payload),
-        },
-      );
-
-      if (!response.ok) {
-        let message = "Failed to create order.";
-
-        try {
-          const data = await response.json();
-
-          if (data?.message) {
-            message = data.message;
-          }
-        } catch {
-          // Ignore invalid error response
-        }
-
-        throw new Error(message);
-      }
-
-      const order: Order = await response.json();
+      const order = await createOrder(payload);
 
       await onCreated(order);
 
-      setCustomerId(0);
-      setNotes("");
-
-      setItems([
-        {
-          productId: 0,
-          quantity: 1,
-        },
-      ]);
-
+      resetForm();
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to create order.");
